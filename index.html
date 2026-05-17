@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CosmiChat</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg: #03040a;
+      --panel: rgba(7, 9, 20, 0.96);
+      --accent: #4f8cff;
+      --accent2: #22c55e;
+      --text: #f7f8ff;
+      --muted: #8d96b8;
+      --bubble-me: linear-gradient(135deg, #4f8cff, #7e63ff);
+      --bubble-them: #050814;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "SF Pro Text", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% -10%, rgba(104, 140, 255, 0.45) 0, transparent 45%),
+        radial-gradient(circle at 85% 110%, rgba(89, 214, 255, 0.35) 0, transparent 50%),
+        radial-gradient(circle at 10% 120%, rgba(140, 92, 255, 0.35) 0, transparent 55%),
+        radial-gradient(circle at top, #15182a 0, #03040a 60%);
+    }
+
+    canvas#bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 920px;
+      height: calc(100vh - 64px);
+      margin: 32px auto;
+      padding: 14px;
+      background: var(--panel);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow:
+        0 18px 50px rgba(0, 0, 0, 0.9),
+        0 0 60px rgba(79, 140, 255, 0.4);
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 12px;
+      backdrop-filter: blur(18px);
+    }
+
+    .sidebar {
+      border-radius: 14px;
+      background: radial-gradient(circle at top left, rgba(79, 140, 255, 0.14), transparent 60%);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 12px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .sb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sb-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+
+    .user-pill {
+      font-size: 11px;
+      border-radius: 999px;
+      padding: 4px 8px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(5, 8, 20, 0.96);
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rooms {
+      margin-top: 4px;
+      border-radius: 10px;
+      background: rgba(3, 5, 14, 0.9);
+      padding: 6px;
+      border: 1px solid rgba(15, 23, 42, 0.9);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .room {
+      border-radius: 8px;
+      padding: 6px 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.12s ease-out, border-color 0.12s ease-out;
+      border: 1px solid rgba(31, 41, 55, 0.9);
+    }
+
+    .room.active {
+      background: rgba(15, 23, 42, 0.96);
+      border-color: rgba(79, 140, 255, 0.7);
+    }
+
+    .room-name {
+      font-size: 12px;
+    }
+
+    .room-meta {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .room-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.9);
+    }
+
+    .sb-footer {
+      margin-top: auto;
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+    }
+
+    .main {
+      border-radius: 14px;
+      background: radial-gradient(circle at top, rgba(79, 140, 255, 0.14), transparent 60%);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 10px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
+
+    .name {
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 13px;
+    }
+
+    .status {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: rgba(5, 8, 20, 0.96);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.9);
+    }
+
+    .chat {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .chat::-webkit-scrollbar { width: 6px; }
+    .chat::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+    }
+
+    .msg {
+      max-width: 78%;
+      padding: 7px 10px;
+      border-radius: 14px;
+      line-height: 1.35;
+      animation: msgIn 160ms ease-out;
+      position: relative;
+      overflow: visible;
+    }
+
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg.me {
+      margin-left: auto;
+      margin-right: 8px;
+      background: var(--bubble-me);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+      box-shadow: 0 0 16px rgba(79, 140, 255, 0.6);
+    }
+
+    .msg.them {
+      margin-right: auto;
+      background: var(--bubble-them);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 3px;
+      opacity: 0.9;
+    }
+
+    .msg.me .bubble-label {
+      color: rgba(240, 244, 255, 0.96);
+      text-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .msg.them .bubble-label {
+      color: var(--muted);
+    }
+
+    .msg-body {
+      font-family: system-ui, -apple-system, "SF Mono", "JetBrains Mono", monospace;
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      white-space: pre-wrap;
+    }
+
+    .system {
+      margin: 4px auto;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      opacity: 0.9;
+    }
+
+    .input-row {
+      position: relative;
+      flex: 0 0 auto;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent);
+    }
+
+    .input-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #030611;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    input::placeholder {
+      color: rgba(141, 150, 184, 0.8);
+    }
+
+    .btn {
+      border: none;
+      outline: none;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      color: #05060a;
+      background: var(--accent);
+      box-shadow: 0 0 24px rgba(79, 140, 255, 0.55);
+      transition: transform 0.08s ease-out, box-shadow 0.08s ease-out;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+      box-shadow: 0 0 10px rgba(79, 140, 255, 0.4);
+    }
+
+    .btn span.icon {
+      font-size: 14px;
+      transform: translateY(0.5px);
+    }
+
+    /* reply + reactions */
+    .reply-preview {
+      margin: 3px 0 4px;
+      padding: 4px 7px;
+      border-radius: 10px;
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+    }
+
+    .msg-footer {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      gap: 6px;
+    }
+
+    /* own reactions left, others right */
+    .msg.me .msg-footer {
+      justify-content: flex-start;
+    }
+
+    .msg.them .msg-footer {
+      justify-content: flex-end;
+    }
+
+    .reactions {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    .reaction-pill {
+      border-radius: 999px;
+      padding: 2px 6px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .reaction-pill span.count {
+      font-size: 10px;
+      opacity: 0.9;
+    }
+
+    /* hover actions bar (desktop) */
+    .msg-actions {
+      position: absolute;
+      top: -4px;
+      right: 6px;
+      max-width: 70%;
+      display: none;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      font-size: 14px;
+      align-items: center;
+      gap: 4px;
+      z-index: 5;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .msg:hover .msg-actions {
+        display: inline-flex;
+      }
+    }
+
+    .msg-actions button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0 3px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .msg-actions button.reply-btn {
+      font-size: 11px;
+    }
+
+    @media (max-width: 800px) {
+      body {
+        min-height: 100vh;
+        overflow: hidden;
+      }
+
+      .shell {
+        margin: 0;
+        height: 100vh;
+        max-width: 100%;
+        border-radius: 0;
+        grid-template-columns: 1fr;
+        grid-auto-rows: auto 1fr;
+        padding: 10px;
+      }
+
+      .sidebar {
+        display: block;
+      }
+
+      .main {
+        height: 100%;
+        padding: 10px 8px 8px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .chat {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding-bottom: 80px;
+      }
+
+      .input-row {
+        padding: 8px 8px 10px;
+      }
+
+      .shell.typing-mode {
+        grid-auto-rows: 1fr;
+      }
+
+      .shell.typing-mode .sidebar {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+
+  <div class="shell" id="shell">
+    <aside class="sidebar">
+      <div class="sb-header">
+        <div class="sb-title">CosmiChat Rooms</div>
+      </div>
+      <div class="user-pill" id="user-pill">Checking user…</div>
+
+      <div class="rooms" id="rooms"></div>
+      <button class="btn" id="new-room-btn" style="margin-top:8px; width:100%; justify-content:center; font-size:11px; padding:6px 10px;">
+        <span>+ New room</span>
+      </button>
+
+      <div class="sb-footer">
+        POWERED BY COSMIWAY LABS
+      </div>
+    </aside>
+
+    <section class="main">
+      <header class="top">
+        <div class="name">CosmiChat</div>
+        <div class="status">
+          <span id="status-text">Connecting…</span>
+          <span class="status-pill" style="margin-left:8px;">
+            <span class="status-dot"></span>
+            <span id="room-label">Global room</span>
+          </span>
+        </div>
+      </header>
+
+      <main id="chat" class="chat">
+        <div class="system">
+          Welcome to CosmiChat. Global room is visible to all logged-in Cosmic iD users.
+        </div>
+      </main>
+
+      <div class="input-row">
+        <div id="reply-bar" style="
+          display:none;
+          position:absolute;
+          left:18px;
+          right:18px;
+          bottom:52px;
+          padding:6px 10px;
+          border-radius:10px;
+          background:rgba(15,23,42,0.96);
+          border:1px solid rgba(148,163,184,0.8);
+          font-size:11px;
+          color:var(--muted);
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          gap:8px;
+        ">
+          <div id="reply-bar-text" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+          <button id="reply-bar-cancel" style="
+            border:none;
+            background:transparent;
+            color:#e5e7eb;
+            font-size:13px;
+            cursor:pointer;
+          ">×</button>
+        </div>
+
+        <div class="input-wrap">
+          <input
+            id="prompt"
+            type="text"
+            placeholder="Message global… (Enter to send)"
+            autocomplete="off"
+            enterkeyhint="send"
+            inputmode="text"
+          />
+        </div>
+        <button class="btn" id="send">
+          <span>Send</span>
+          <span class="icon">⟶</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- People picker modal -->
+  <div id="people-modal" style="
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  ">
+    <div style="
+      width: 320px;
+      max-height: 70vh;
+      background: #020617;
+      border-radius: 14px;
+      border: 1px solid rgba(148,163,184,0.5);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      color: #e5e7eb;
+      font-size: 13px;
+    ">
+      <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color:#9ca3af;">
+        New private room · pick people
+      </div>
+      <input
+        id="room-name-input"
+        type="text"
+        placeholder="Room name (optional)"
+        style="
+          margin-top: 6px;
+          margin-bottom: 4px;
+          padding: 6px 8px;
+          border-radius: 8px;
+          border: 1px solid rgba(55,65,81,0.9);
+          background:#020617;
+          color:#e5e7eb;
+          font-size:12px;
+        "
+      />
+      <div id="people-list" style="
+        margin-top: 4px;
+        border-radius: 10px;
+        background: #020617;
+        border: 1px solid rgba(31,41,55,0.9);
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        overflow-y: auto;
+        max-height: 38vh;
+      "></div>
+      <div style="font-size: 11px; color:#9ca3af; margin-top:4px;">
+        You are always included in the room.
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
+        <button id="people-cancel" class="btn" style="background:#111827; color:#e5e7eb; box-shadow:none; padding:6px 12px;">
+          Cancel
+        </button>
+        <button id="people-create" class="btn" style="padding:6px 12px;">
+          Create room
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const BASE_URL = "https://starfielddatabase.pythonanywhere.com";
+
+      // ===== Starfield background =====
+      const canvas = document.getElementById("bg");
+      const ctx = canvas.getContext("2d");
+      let stars = [];
+      let comets = [];
+      const baseStarCount = 140;
+      const cometBaseChance = 0.004;
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        initStars();
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function initStars() {
+        stars = [];
+        const layers = [
+          { count: baseStarCount * 0.4, speed: 0.15, size: [0.6, 1.2], alpha: [0.25, 0.5] },
+          { count: baseStarCount * 0.4, speed: 0.35, size: [0.8, 1.6], alpha: [0.35, 0.7] },
+          { count: baseStarCount * 0.2, speed: 0.65, size: [1.0, 2.4], alpha: [0.5, 1.0] },
+        ];
+        for (const layer of layers) {
+          for (let i = 0; i < layer.count; i++) {
+            stars.push({
+              x: Math.random() * canvas.width,
+              y: Math.random() * canvas.height,
+              z: layer.speed,
+              r: randIn(layer.size[0], layer.size[1]),
+              a: randIn(layer.alpha[0], layer.alpha[1]),
+            });
+          }
+        }
+      }
+
+      function randIn(a, b) {
+        return a + Math.random() * (b - a);
+      }
+
+      function spawnComet() {
+        const edge = Math.floor(Math.random() * 4);
+        let x, y, vx, vy;
+        const speed = randIn(6, 11);
+        switch (edge) {
+          case 0:
+            x = -80; y = Math.random() * canvas.height;
+            vx = speed; vy = randIn(-2, 2);
+            break;
+          case 1:
+            x = Math.random() * canvas.width; y = -80;
+            vx = randIn(-2, 2); vy = speed;
+            break;
+          case 2:
+            x = canvas.width + 80; y = Math.random() * canvas.height;
+            vx = -speed; vy = randIn(-2, 2);
+            break;
+          default:
+            x = Math.random() * canvas.width; y = canvas.height + 80;
+            vx = randIn(-2, 2); vy = -speed;
+        }
+
+        comets.push({
+          x, y, vx, vy,
+          life: 0,
+          maxLife: randIn(80, 140),
+          wobble: randIn(0.5, 1.6),
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+
+      function step() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (const s of stars) {
+          s.x -= s.z;
+          if (s.x < 0) s.x = canvas.width;
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(255, 255, 255," + s.a + ")";
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const burstFactor = Math.random() < 0.05 ? 3 : 1;
+        if (Math.random() < cometBaseChance * burstFactor) {
+          spawnComet();
+        }
+
+        for (let i = comets.length - 1; i >= 0; i--) {
+          const c = comets[i];
+          c.life++;
+
+          const angle = Math.atan2(c.vy, c.vx);
+          const wobbleOffset = Math.sin(c.phase + c.life * 0.1) * c.wobble;
+          c.x += c.vx + Math.cos(angle + Math.PI / 2) * wobbleOffset * 0.2;
+          c.y += c.vy + Math.sin(angle + Math.PI / 2) * wobbleOffset * 0.2;
+
+          const t = c.life / c.maxLife;
+          const alpha = 1 - t;
+          const len = 80 + t * 40;
+
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(angle);
+
+          const grad = ctx.createLinearGradient(0, 0, -len, 0);
+          grad.addColorStop(0, "rgba(255,255,255," + alpha + ")");
+          grad.addColorStop(0.3, "rgba(180,210,255," + alpha * 0.8 + ")");
+          grad.addColorStop(1, "rgba(120,180,255,0)");
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-len, 0);
+          ctx.stroke();
+
+          ctx.restore();
+
+          if (
+            c.life > c.maxLife ||
+            c.x < -200 || c.x > canvas.width + 200 ||
+            c.y < -200 || c.y > canvas.height + 200
+          ) {
+            comets.splice(i, 1);
+          }
+        }
+
+        requestAnimationFrame(step);
+      }
+      step();
+
+      // ===== Chat logic =====
+      const shell = document.getElementById("shell");
+      const chat = document.getElementById("chat");
+      const promptEl = document.getElementById("prompt");
+      const sendBtn = document.getElementById("send");
+      const statusText = document.getElementById("status-text");
+      const userPill = document.getElementById("user-pill");
+      const roomsBox = document.getElementById("rooms");
+      const newRoomBtn = document.getElementById("new-room-btn");
+      const roomLabel = document.getElementById("room-label");
+
+      const peopleModal = document.getElementById("people-modal");
+      const peopleList = document.getElementById("people-list");
+      const peopleCancel = document.getElementById("people-cancel");
+      const peopleCreate = document.getElementById("people-create");
+      const roomNameInput = document.getElementById("room-name-input");
+
+      const replyBar = document.getElementById("reply-bar");
+      const replyBarText = document.getElementById("reply-bar-text");
+      const replyBarCancel = document.getElementById("reply-bar-cancel");
+
+      let currentUser = null;
+      let lastId = 0;
+      let currentRoomId = "global";
+      let rooms = [];
+      let sending = false;
+      let replyingTo = null; // { id, text, user_name }
+
+      replyBarCancel.addEventListener("click", () => {
+        replyingTo = null;
+        replyBar.style.display = "none";
+      });
+
+      function isMobile() {
+        return window.innerWidth <= 800;
+      }
+
+      function renderReactions(msgEl, reactions) {
+        const box = msgEl.querySelector(".reactions");
+        if (!box) return;
+        box.innerHTML = "";
+
+        if (reactions && typeof reactions === "object") {
+          Object.entries(reactions).forEach(([emoji, users]) => {
+            const count = Array.isArray(users) ? users.length : (users || 0);
+            if (!count) return;
+            const pill = document.createElement("div");
+            pill.className = "reaction-pill";
+            pill.dataset.emoji = emoji;
+            pill.innerHTML = `<span class="emoji">${emoji}</span><span class="count">${count}</span>`;
+            box.appendChild(pill);
+          });
+        }
+      }
+
+      function startReplyTo(messageId, text, userName) {
+        if (!messageId) return;
+        const preview = text.length > 80 ? text.slice(0, 77) + "..." : text;
+        replyingTo = {
+          id: messageId,
+          text: preview,
+          user_name: userName || "User",
+        };
+        replyBarText.textContent = `Replying to ${replyingTo.user_name}: "${replyingTo.text}"`;
+        replyBar.style.display = "flex";
+        promptEl.focus();
+      }
+
+      function setupReactionClick(msgEl) {
+        const actions = msgEl.querySelector(".msg-actions");
+        if (!actions) return;
+
+        actions.addEventListener("click", async (e) => {
+          const btn = e.target.closest(".emoji-btn");
+          if (!btn) return;
+          const emoji = btn.dataset.emoji;
+          const messageId = msgEl.dataset.messageId;
+          if (!emoji || !messageId || !currentUser) return;
+
+          try {
+            const res = await fetch(BASE_URL + "/chat/react", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                message_id: Number(messageId),
+                emoji,
+              }),
+            });
+            const data = await res.json();
+            if (!data.ok) {
+              addMsg("system", "Reaction failed: " + (data.error || "unknown"));
+              return;
+            }
+            const m = data.message;
+            renderReactions(msgEl, m.reactions || {});
+          } catch (err) {
+            console.error("reaction error", err);
+            addMsg("system", "Network error while reacting.");
+          }
+        });
+      }
+
+      function attachLongPress(msgEl) {
+        let pressTimer = null;
+
+        function showActions() {
+          const actions = msgEl.querySelector(".msg-actions");
+          if (!actions) return;
+          actions.style.display = "inline-flex";
+        }
+
+        msgEl.addEventListener("touchstart", () => {
+          if (!isMobile()) return;
+          pressTimer = setTimeout(showActions, 350);
+        }, { passive: true });
+
+        msgEl.addEventListener("touchend", () => {
+          if (!isMobile()) return;
+          clearTimeout(pressTimer);
+        });
+
+        msgEl.addEventListener("touchmove", () => {
+          if (!isMobile()) return;
+          clearTimeout(pressTimer);
+        });
+      }
+
+      function clampActionsPosition(msgEl) {
+        const actions = msgEl.querySelector(".msg-actions");
+        if (!actions) return;
+        requestAnimationFrame(() => {
+          const rect = actions.getBoundingClientRect();
+          const chatRect = chat.getBoundingClientRect();
+          if (rect.right > chatRect.right - 8) {
+            const overshoot = rect.right - (chatRect.right - 8);
+            const currentRight = parseFloat(getComputedStyle(actions).right) || 0;
+            actions.style.right = (currentRight + overshoot) + "px";
+          }
+        });
+      }
+
+      function addMsg(kind, text, name, opts = {}) {
+        const { messageId = null, reactions = {}, replyTo = null } = opts;
+
+        if (kind === "system") {
+          const el = document.createElement("div");
+          el.className = "system";
+          el.textContent = text;
+          chat.appendChild(el);
+          chat.scrollTop = chat.scrollHeight;
+          return;
+        }
+
+        const el = document.createElement("div");
+        el.className = "msg " + (kind === "me" ? "me" : "them");
+        if (messageId != null) {
+          el.dataset.messageId = messageId;
+        }
+
+        const label = name || (kind === "me" ? "You" : "User");
+        el.innerHTML = `
+          <div class="msg-actions">
+            <button type="button" class="emoji-btn" data-emoji="👍">👍</button>
+            <button type="button" class="emoji-btn" data-emoji="❤️">❤️</button>
+            <button type="button" class="emoji-btn" data-emoji="🙏">🙏</button>
+            <button type="button" class="emoji-btn" data-emoji="🔥">🔥</button>
+            <button type="button" class="reply-btn">↩︎</button>
+          </div>
+          <div class="bubble-label">${label}</div>
+          <div class="reply-preview" style="display:none;"></div>
+          <div class="msg-body"></div>
+          <div class="msg-footer">
+            <div class="reactions"></div>
+          </div>
+        `;
+
+        el.querySelector(".msg-body").innerText = text;
+
+        if (replyTo && replyTo.text) {
+          const rp = el.querySelector(".reply-preview");
+          rp.style.display = "block";
+          const parentText =
+            replyTo.text.length > 80 ? replyTo.text.slice(0, 77) + "..." : replyTo.text;
+          rp.textContent = `Replying to ${replyTo.user_name || "User"}: "${parentText}"`;
+        }
+
+        renderReactions(el, reactions || {});
+
+        const replyBtn = el.querySelector(".reply-btn");
+        replyBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          startReplyTo(messageId, text, name);
+        });
+
+        setupReactionClick(el);
+        attachLongPress(el);
+
+        chat.appendChild(el);
+        clampActionsPosition(el);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      function clearChat() {
+        chat.innerHTML = `
+          <div class="system">
+            Switched room: ${currentRoomId}. Loading messages…
+          </div>
+        `;
+      }
+
+      function renderRooms() {
+        roomsBox.innerHTML = "";
+        rooms.forEach((r) => {
+          const el = document.createElement("div");
+          el.className = "room" + (r.id === currentRoomId ? " active" : "");
+          el.onclick = () => selectRoom(r.id);
+
+          const left = document.createElement("div");
+          const nameEl = document.createElement("div");
+          nameEl.className = "room-name";
+          nameEl.textContent = r.name;
+          const metaEl = document.createElement("div");
+          metaEl.className = "room-meta";
+          metaEl.textContent = r.preview || "";
+          left.appendChild(nameEl);
+          left.appendChild(metaEl);
+
+          const dot = document.createElement("div");
+          dot.className = "room-dot";
+
+          el.appendChild(left);
+          el.appendChild(dot);
+          roomsBox.appendChild(el);
+        });
+
+        const current = rooms.find(r => r.id === currentRoomId);
+
+        if (!current || current.id === "global" || current.participants === "*") {
+          roomLabel.textContent = "Global room";
+          promptEl.placeholder = "Message global… (Enter to send)";
+        } else if (Array.isArray(current.participants) && current.participants.length === 2 && currentUser) {
+          roomLabel.textContent = current.name || "Chat";
+          promptEl.placeholder = "Message " + (current.name || "room") + "… (Enter to send)";
+        } else {
+          roomLabel.textContent = current.name || "Group room";
+          promptEl.placeholder = "Message room… (Enter to send)";
+        }
+      }
+
+      async function selectRoom(id) {
+        if (id === currentRoomId) return;
+        currentRoomId = id;
+        lastId = 0;
+        clearChat();
+        renderRooms();
+        await loadHistory();
+      }
+
+      async function loadRooms() {
+        try {
+          const res = await fetch(BASE_URL + "/chat/rooms", { credentials: "include" });
+          const data = await res.json();
+          if (!data.ok) {
+            return;
+          }
+
+          const myEmail = currentUser ? currentUser.email : null;
+
+          rooms = (data.rooms || []).map(r => {
+            const participants = r.participants;
+            const labels = r.participant_labels || {};
+
+            if (participants === "*" || r.id === "global") {
+              return {
+                ...r,
+                id: "global",
+                name: "Global Chat",
+                preview: r.preview || "Everyone logged into Cosmic iD",
+                participants: "*",
+              };
+            }
+
+            if (Array.isArray(participants) && participants.length === 2 && myEmail) {
+              const otherEmail = participants.find(e => e !== myEmail) || participants[0];
+              const preferred = labels[otherEmail];
+              const fallback = otherEmail ? otherEmail.split("@")[0] : "User";
+              const otherLabel = preferred && preferred.trim() ? preferred : fallback;
+              return {
+                ...r,
+                name: otherLabel,
+              };
+            }
+
+            return {
+              ...r,
+              name: r.name || "Group chat",
+            };
+          });
+
+          if (!rooms.find(r => r.id === "global")) {
+            rooms.unshift({
+              id: "global",
+              name: "Global Chat",
+              preview: "Everyone logged into Cosmic iD",
+              participants: "*",
+            });
+          }
+
+          if (!rooms.find(r => r.id === currentRoomId)) {
+            currentRoomId = "global";
+          }
+
+          renderRooms();
+        } catch (err) {
+          console.error("loadRooms error", err);
+        }
+      }
+
+      async function loadAllUsers() {
+        try {
+          const res = await fetch(BASE_URL + "/id/users", { credentials: "include" });
+          const data = await res.json();
+          if (!data.ok) {
+            return [];
+          }
+          return data.users || [];
+        } catch (err) {
+          console.error("loadAllUsers error", err);
+          return [];
+        }
+      }
+
+      function renderPeopleList(usersList) {
+        peopleList.innerHTML = "";
+        usersList.forEach(u => {
+          const row = document.createElement("label");
+          row.style.display = "flex";
+          row.style.alignItems = "center";
+          row.style.gap = "6px";
+          row.style.padding = "4px 6px";
+          row.style.borderRadius = "8px";
+          row.style.cursor = "pointer";
+
+          row.onmouseenter = () => row.style.background = "#02081f";
+          row.onmouseleave = () => row.style.background = "transparent";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.value = u.email;
+          checkbox.style.accentColor = "#4f8cff";
+
+          const text = document.createElement("div");
+          text.innerHTML = `
+            <div style="font-size:12px;">${u.name}</div>
+            <div style="font-size:10px; color:#9ca3af;">${u.email}</div>
+          `;
+
+          row.appendChild(checkbox);
+          row.appendChild(text);
+          peopleList.appendChild(row);
+        });
+      }
+
+      function openPeopleModal() {
+        roomNameInput.value = "";
+        peopleModal.style.display = "flex";
+      }
+
+      function closePeopleModal() {
+        peopleModal.style.display = "none";
+      }
+
+      peopleCancel.addEventListener("click", closePeopleModal);
+      peopleModal.addEventListener("click", (e) => {
+        if (e.target === peopleModal) closePeopleModal();
+      });
+
+      newRoomBtn.addEventListener("click", async () => {
+        const allUsers = await loadAllUsers();
+        if (!currentUser) return;
+
+        const others = allUsers.filter(u => u.email !== currentUser.email);
+        if (others.length === 0) {
+          addMsg("system", "No other users are registered yet.");
+          return;
+        }
+
+        renderPeopleList(others);
+        openPeopleModal();
+      });
+
+      peopleCreate.addEventListener("click", async () => {
+        if (!currentUser) return;
+
+        const checkboxes = peopleList.querySelectorAll("input[type=checkbox]:checked");
+        if (checkboxes.length === 0) {
+          addMsg("system", "Pick at least one person for the room.");
+          return;
+        }
+
+        const participants = [];
+        checkboxes.forEach(cb => participants.push(cb.value));
+        const roomName = roomNameInput.value.trim();
+
+        try {
+          const res = await fetch(BASE_URL + "/chat/room/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              name: roomName,
+              participants: participants
+            }),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            addMsg("system", "Failed to create room: " + (data.error || "unknown"));
+            return;
+          }
+          const room = data.room;
+          const existing = rooms.find(r => r.id === room.id);
+          if (!existing) {
+            rooms.push({
+              id: room.id,
+              name: room.name || room.id,
+              preview: "",
+              participants: room.participants,
+            });
+          }
+          currentRoomId = room.id;
+          lastId = 0;
+          renderRooms();
+          clearChat();
+          await loadHistory();
+          closePeopleModal();
+        } catch (err) {
+          console.error("create room error", err);
+          addMsg("system", "Network error while creating room.");
+        }
+      });
+
+      async function send() {
+        const v = promptEl.value.trim();
+        if (!v || !currentUser || sending) return;
+        const textToSend = v;
+        promptEl.value = "";
+        sending = true;
+
+        try {
+          const payload = {
+            message: textToSend,
+            room: currentRoomId,
+          };
+          if (replyingTo && replyingTo.id != null) {
+            payload.reply_to = replyingTo.id;
+          }
+
+          const res = await fetch(BASE_URL + "/chat/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            addMsg("system", "Send failed: " + (data.error || "unknown"));
+          } else {
+            const m = data.message;
+            if (m && m.id > lastId) {
+              lastId = m.id;
+              const kind = (currentUser && m.user_email === currentUser.email) ? "me" : "them";
+              addMsg(kind, m.text, m.user_name || "You", {
+                messageId: m.id,
+                reactions: m.reactions || {},
+                replyTo: m.reply_to || null,
+              });
+            } else {
+              addMsg("me", textToSend, "You");
+            }
+            replyingTo = null;
+            replyBar.style.display = "none";
+          }
+        } catch (err) {
+          console.error(err);
+          addMsg("system", "Network error while sending.");
+        } finally {
+          sending = false;
+        }
+      }
+
+      async function loadHistory() {
+        try {
+          const res = await fetch(
+            BASE_URL + "/chat/history?room=" + encodeURIComponent(currentRoomId) + "&limit=50",
+            { credentials: "include" }
+          );
+          const data = await res.json();
+          if (!data.ok) {
+            if (data.error === "forbidden") {
+              chat.innerHTML = "";
+              addMsg("system", "You don't have access to this room.");
+              return;
+            }
+            addMsg("system", "Could not load history: " + (data.error || "unknown"));
+            return;
+          }
+          chat.innerHTML = "";
+          const msgs = data.messages || [];
+          msgs.forEach(m => {
+            if (m.id <= lastId) return;
+            lastId = m.id;
+            const kind = (currentUser && m.user_email === currentUser.email) ? "me" : "them";
+            addMsg(kind, m.text, m.user_name || "User", {
+              messageId: m.id,
+              reactions: m.reactions || {},
+              replyTo: m.reply_to || null,
+            });
+          });
+        } catch (err) {
+          console.error(err);
+          addMsg("system", "Network error while loading history.");
+        }
+      }
+
+      async function streamLoop() {
+        while (true) {
+          try {
+            const url = BASE_URL + "/chat/stream?room=" +
+              encodeURIComponent(currentRoomId) + "&since=" + encodeURIComponent(lastId);
+            const res = await fetch(url, { credentials: "include" });
+            const data = await res.json();
+            if (!data.ok) {
+              if (data.error === "forbidden") {
+                addMsg("system", "You lost access to this room.");
+              } else {
+                addMsg("system", "Stream error: " + (data.error || "unknown"));
+              }
+              await new Promise(r => setTimeout(r, 2000));
+              continue;
+            }
+            const msgs = data.messages || [];
+            msgs.forEach(m => {
+              if (m.id <= lastId) return;
+              lastId = m.id;
+              const kind = (currentUser && m.user_email === currentUser.email) ? "me" : "them";
+              addMsg(kind, m.text, m.user_name || "User", {
+                messageId: m.id,
+                reactions: m.reactions || {},
+                replyTo: m.reply_to || null,
+              });
+            });
+          } catch (err) {
+            console.error("stream error", err);
+            addMsg("system", "Connection lost, retrying…");
+            await new Promise(r => setTimeout(r, 3000));
+          }
+        }
+      }
+
+      async function initUser() {
+        try {
+          const res = await fetch(BASE_URL + "/id/me", { credentials: "include" });
+          const data = await res.json();
+          if (!data.ok || !data.user) {
+            statusText.textContent = "Not logged in · Log in to your Cosmiway Account first";
+            userPill.textContent = "Not logged in";
+            promptEl.disabled = true;
+            sendBtn.disabled = true;
+            addMsg("system",
+              "You must be logged into your Cosmiway account. Open the Cosmic iD page, log in, then reload CosmiChat."
+            );
+            return;
+          }
+          currentUser = data.user;
+          const label = (currentUser.name || currentUser.email);
+          statusText.textContent = "Chatting as " + label;
+          userPill.textContent = label + " · Cosmic iD";
+          promptEl.disabled = false;
+          sendBtn.disabled = false;
+
+          await loadRooms();
+          await loadHistory();
+          streamLoop();
+        } catch (err) {
+          console.error(err);
+          statusText.textContent = "Error talking to backend";
+          userPill.textContent = "Error talking to Cosmiway backend";
+          promptEl.disabled = true;
+          sendBtn.disabled = true;
+        }
+      }
+
+      function enterTypingMode() {
+        if (!isMobile()) return;
+        shell.classList.add("typing-mode");
+        setTimeout(() => {
+          promptEl.scrollIntoView({ block: "end", behavior: "smooth" });
+        }, 50);
+      }
+
+      function exitTypingMode() {
+        shell.classList.remove("typing-mode");
+      }
+
+      promptEl.addEventListener("focus", enterTypingMode);
+      promptEl.addEventListener("blur", exitTypingMode);
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", () => {
+          if (!isMobile()) return;
+          if (document.activeElement === promptEl) {
+            enterTypingMode();
+          }
+        });
+      }
+
+      sendBtn.addEventListener("click", () => {
+        send().then(() => {
+          if (isMobile()) exitTypingMode();
+        });
+      });
+
+      promptEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          send().then(() => {
+            if (isMobile()) exitTypingMode();
+          });
+        }
+      });
+
+      initUser();
+    });
+  </script>
+</body>
+</html>
